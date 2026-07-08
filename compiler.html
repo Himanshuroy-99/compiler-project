@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Language Online Compiler IDE</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Syne:wght@400;500;700&display=swap');
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --color-background-primary: #1e1e1e;
+      --color-background-secondary: #252526;
+      --color-background-tertiary: #1b1b1c;
+      --color-border-primary: #3c3c3c;
+      --color-border-secondary: #2d2d2d;
+      --color-border-tertiary: #3a3a3a;
+      --color-text-primary: #d4d4d4;
+      --color-text-secondary: #858585;
+      --color-text-tertiary: #606060;
+      --border-radius-lg: 8px;
+      --border-radius-md: 4px;
+    }
+
+    body {
+      background-color: #121212;
+      color: var(--color-text-primary);
+      font-family: 'Syne', sans-serif;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .ide-root {
+      width: 100%;
+      max-width: 1200px;
+      font-family: 'Syne', sans-serif;
+      background: var(--color-background-tertiary);
+      border-radius: var(--border-radius-lg);
+      border: 0.5px solid var(--color-border-tertiary);
+      overflow: hidden;
+      min-height: 620px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+    .topbar {
+      background: var(--color-background-primary);
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .dot-red { background: #E24B4A; }
+    .dot-amber { background: #EF9F27; }
+    .dot-green { background: #639922; }
+
+    .filename {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      margin-left: 8px;
+    }
+
+    .topbar-right {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .lang-select {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 12px;
+      background: #2b2b2b;
+      color: #8bb2f0;
+      border: 0.5px solid #444444;
+      border-radius: var(--border-radius-md);
+      outline: none;
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .lang-select:hover {
+      border-color: #555555;
+      background: #333333;
+    }
+
+    .run-btn {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 18px;
+      background: #639922;
+      color: #EAF3DE;
+      border: none;
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .run-btn:hover { background: #4a7718; }
+    .run-btn:active { transform: scale(0.97); }
+    .run-btn:disabled { background: #444; color: #777; cursor: not-allowed; }
+    .run-btn.running { background: #BA7517; color: #FAEEDA; }
+
+    .clear-btn {
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 400;
+      padding: 6px 12px;
+      background: transparent;
+      color: var(--color-text-secondary);
+      border: 0.5px solid var(--color-border-secondary);
+      border-radius: var(--border-radius-md);
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .clear-btn:hover { background: var(--color-background-secondary); color: var(--color-text-primary); }
+
+    .editor-area {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+      flex: 1;
+      min-height: 500px;
+    }
+
+    .editor-pane {
+      border-right: 0.5px solid var(--color-border-tertiary);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pane-header {
+      padding: 8px 14px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      color: var(--color-text-tertiary);
+      text-transform: uppercase;
+      background: var(--color-background-secondary);
+      border-bottom: 0.5px solid var(--color-border-tertiary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .editor-wrap {
+      display: flex;
+      flex: 1;
+      overflow: auto;
+      background: var(--color-background-primary);
+    }
+
+    .line-nums {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      color: var(--color-text-tertiary);
+      padding: 12px 6px 12px 12px;
+      text-align: right;
+      line-height: 1.65;
+      user-select: none;
+      min-width: 36px;
+      background: var(--color-background-secondary);
+      border-right: 0.5px solid var(--color-border-tertiary);
+    }
+
+    #code-editor {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.65;
+      border: none;
+      outline: none;
+      resize: none;
+      padding: 12px 14px;
+      background: var(--color-background-primary);
+      color: var(--color-text-primary);
+      width: 100%;
+      flex: 1;
+      tab-size: 4;
+    }
+
+    .output-pane {
+      display: flex;
+      flex-direction: column;
+      background: #181818;
+    }
+
+    #output-box {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12.5px;
+      line-height: 1.7;
+      padding: 14px;
+      flex: 1;
+      color: var(--color-text-primary);
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .output-placeholder {
+      color: var(--color-text-tertiary);
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .play-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--color-background-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .statusbar {
+      background: var(--color-background-secondary);
+      border-top: 0.5px solid var(--color-border-tertiary);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--color-text-tertiary);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .status-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--color-text-tertiary);
+      display: inline-block;
+      margin-right: 6px;
+    }
+    .status-dot.ok { background: #639922; }
+    .status-dot.err { background: #E24B4A; }
+    .status-dot.running { background: #EF9F27; animation: blink 0.8s infinite; }
+
+    @keyframes blink {
+      0%,100% { opacity: 1; } 50% { opacity: 0.3; }
+    }
+
+    .output-success { color: #84bd3a; }
+    .output-error { color: #f35454; }
+    .output-info { color: #5dade2; }
+  </style>
+</head>
+<body>
+
+<div class="ide-root">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="dot dot-red"></span>
+      <span class="dot dot-amber"></span>
+      <span class="dot dot-green"></span>
+      <span class="filename">main.cpp</span>
+    </div>
+    <div class="topbar-right">
+      <select class="lang-select" id="lang-select" onchange="changeLanguage()">
+        <option value="cpp">C++ (Real Compiler)</option>
+        <option value="python">Python 3.13</option>
+        <option value="java">Java 25</option>
+      </select>
+      <button class="clear-btn" onclick="clearOutput()">Clear</button>
+      <button class="run-btn" id="run-btn" onclick="runCode()">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 11,6 2,11"/></svg>
+        Run
+      </button>
+    </div>
+  </div>
+
+  <div class="editor-area">
+    <div class="editor-pane">
+      <div class="pane-header">
+        <span>editor</span>
+        <span id="char-count" style="font-size:11px;">0 lines</span>
+      </div>
+      <div class="editor-wrap">
+        <div class="line-nums" id="line-nums">1</div>
+        <textarea id="code-editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"
+          placeholder="// Write your C++ code here..."
+          oninput="updateLines()"
+          onkeydown="handleTab(event)"
+        ></textarea>
+      </div>
+    </div>
+
+    <div class="output-pane">
+      <div class="pane-header">
+        <span>output</span>
+        <span id="exec-time" style="font-size:11px;"></span>
+      </div>
+      <div id="output-box">
+        <div class="output-placeholder" id="placeholder">
+          <div class="play-icon">▶</div>
+          <span>Hit Run to compile & execute</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span><span class="status-dot" id="status-dot"></span><span id="status-text">ready</span></span>
+    <span id="cursor-pos">Ln 1, Col 1</span>
+  </div>
+</div>
+
+<script>
+const editor = document.getElementById('code-editor');
+const lineNums = document.getElementById('line-nums');
+const outputBox = document.getElementById('output-box');
+const runBtn = document.getElementById('run-btn');
+const statusDot = document.getElementById('status-dot');
+const statusText = document.getElementById('status-text');
+const execTime = document.getElementById('exec-time');
+const charCount = document.getElementById('char-count');
+const cursorPos = document.getElementById('cursor-pos');
+
+const templates = {
+  cpp: `#include <iostream>
+#include <string>
+using namespace std;
+
+int main() {
+    string name = "World";
+    cout << "Hello, " << name << "!" << endl;
+    
+    for (int i = 1; i <= 5; i++) {
+        cout << "Count: " << i << endl;
+    }
+    
+    return 0;
+}`,
+  python: `print("Hello from Python!")
+name = "World"
+print(f"Hello, {name}!")
+
+for i in range(1, 6):
+    print(f"Count: {i}")`,
+  java: `public class Main {
+    public static void main(String[] args) {
+        String name = "World";
+        System.out.println("Hello, " + name + "!");
+        
+        for (int i = 1; i <= 5; i++) {
+            System.out.println("Count: " + i);
+        }
+    }
+}`
+};
+
+let currentLang = 'cpp';
+editor.value = templates[currentLang];
+updateLines();
+
+function changeLanguage() {
+  const select = document.getElementById('lang-select');
+  const oldLang = currentLang;
+  
+  // Save current code to template cache
+  templates[oldLang] = editor.value;
+  
+  currentLang = select.value;
+  editor.value = templates[currentLang];
+  
+  // Update UI headers/filenames
+  document.querySelector('.filename').textContent = getFilename(currentLang);
+  editor.placeholder = `// Write your ${currentLang === 'cpp' ? 'C++' : currentLang === 'java' ? 'Java' : 'Python'} code here...`;
+  
+  updateLines();
+  updateCursor();
+}
+
+function getFilename(lang) {
+  if (lang === 'cpp') return 'main.cpp';
+  if (lang === 'python') return 'main.py';
+  if (lang === 'java') return 'Main.java';
+  return 'main.txt';
+}
+
+function updateLines() {
+  const lines = editor.value.split('\n');
+  lineNums.innerHTML = lines.map((_,i) => i+1).join('<br>');
+  charCount.textContent = lines.length + ' lines';
+}
+
+editor.addEventListener('scroll', () => {
+  lineNums.scrollTop = editor.scrollTop;
+});
+
+editor.addEventListener('keyup', updateCursor);
+editor.addEventListener('click', updateCursor);
+
+function updateCursor() {
+  const text = editor.value.substring(0, editor.selectionStart);
+  const lines = text.split('\n');
+  cursorPos.textContent = 'Ln ' + lines.length + ', Col ' + lines[lines.length-1].length;
+}
+
+function handleTab(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = editor.selectionStart;
+    editor.value = editor.value.substring(0, s) + '    ' + editor.value.substring(editor.selectionEnd);
+    editor.selectionStart = editor.selectionEnd = s + 4;
+    updateLines();
+  }
+}
+
+function setStatus(type, msg) {
+  statusDot.className = 'status-dot ' + type;
+  statusText.textContent = msg;
+}
+
+function clearOutput() {
+  outputBox.innerHTML = '<div class="output-placeholder" id="placeholder"><div class="play-icon">▶</div><span>Hit Run to compile & execute</span></div>';
+  execTime.textContent = '';
+  setStatus('', 'ready');
+}
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
+async function runCode() {
+  const code = editor.value.trim();
+  if (!code) { 
+    outputBox.innerHTML = '<span class="output-info">// nothing to compile</span>'; 
+    return; 
+  }
+
+  runBtn.classList.add('running');
+  runBtn.disabled = true;
+  runBtn.textContent = '⏳ Running...';
+  setStatus('running', 'executing...');
+  outputBox.innerHTML = '';
+  execTime.textContent = '';
+
+  const start = Date.now();
+
+  try {
+    const response = await fetch(`http://localhost:8080/compile/${currentLang}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'text/plain'
+      },
+      body: code
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const elapsed = Date.now() - start;
+    execTime.textContent = elapsed + 'ms';
+
+    let consoleHeader = '';
+    if (currentLang === 'cpp') consoleHeader = '$ g++ main.cpp -o main && ./main';
+    else if (currentLang === 'python') consoleHeader = '$ python main.py';
+    else if (currentLang === 'java') consoleHeader = '$ javac Main.java && java Main';
+
+    if (data.success) {
+      // Program compiled and executed successfully
+      let html = `<span class="output-info">${consoleHeader}</span>\n\n`;
+      html += escapeHtml(data.output);
+      html += `\n\n<span class="output-success">✓ Process exited with code 0</span>`;
+      outputBox.innerHTML = html;
+      setStatus('ok', 'success');
+    } else {
+      // Compilation or execution failed
+      let html = `<span class="output-info">${currentLang === 'python' ? consoleHeader : consoleHeader.split(' && ')[0]}</span>\n\n`;
+      html += `<span class="output-error">${escapeHtml(data.compile_errors || data.output)}</span>`;
+      outputBox.innerHTML = html;
+      setStatus('err', 'execution error');
+    }
+  } catch (error) {
+    const elapsed = Date.now() - start;
+    execTime.textContent = elapsed + 'ms';
+    outputBox.innerHTML = `<span class="output-error">Error connecting to compiler backend at http://localhost:8080.\nMake sure the backend server is running!\n\nDetails: ${error.message}</span>`;
+    setStatus('err', 'connection error');
+  } finally {
+    runBtn.classList.remove('running');
+    runBtn.disabled = false;
+    runBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor"><polygon points="2,1 11,6 2,11"/></svg> Run';
+  }
+}
+</script>
+
+</body>
+</html>
